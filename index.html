@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Совет директоров — личный совет для сложных решений</title>
+  <meta
+    name="description"
+    content="Локальное веб-приложение «Совет директоров» (Personal Board of Directors) для принятия сложных решений и глубокой рефлексии на базе Google Gemini API."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Lora:ital,wght@0,500;0,600;1,400&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Боковая панель: история и быстрый доступ -->
+    <aside id="sidebar" class="sidebar" aria-label="История заседаний">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 21h18" />
+              <path d="M5 21V7l7-4 7 4v14" />
+              <path d="M9 21v-6h6v6" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-title">Совет директоров</span>
+            <span class="brand-subtitle">Личный кабинет решений</span>
+          </div>
+        </div>
+        <button
+          id="btn-close-sidebar"
+          class="icon-btn mobile-only"
+          type="button"
+          aria-label="Закрыть боковую панель"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="sidebar-actions">
+        <button id="btn-new-session" class="btn btn-primary btn-block" type="button">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          <span>Новое заседание</span>
+        </button>
+      </div>
+
+      <div class="sidebar-section-header">
+        <span>История заседаний</span>
+        <span id="history-count" class="count-badge">0</span>
+      </div>
+
+      <nav id="history-list" class="history-list" aria-label="Прошлые заседания">
+        <!-- Заполняется из app.js -->
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="api-status-strip">
+          <span id="sidebar-api-dot" class="status-dot" aria-hidden="true"></span>
+          <div class="api-status-meta">
+            <span id="sidebar-api-label" class="api-status-label">API-ключ не задан</span>
+            <span id="sidebar-model-label" class="api-status-model mono">gemini-4-neon</span>
+          </div>
+        </div>
+        <div class="sidebar-footer-btns">
+          <button id="btn-open-advisors-sidebar" class="btn btn-ghost btn-sm" type="button">
+            Состав совета
+          </button>
+          <button id="btn-open-settings-sidebar" class="btn btn-ghost btn-sm" type="button">
+            Настройки
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+
+    <!-- Основная область: зал заседаний -->
+    <div class="main-stage">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button
+            id="btn-mobile-menu"
+            class="icon-btn mobile-only"
+            type="button"
+            aria-label="Открыть меню истории"
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          </button>
+          <div class="topbar-title-wrap">
+            <span id="topbar-mode-label" class="topbar-kicker">Зал заседаний</span>
+            <span id="topbar-session-title" class="topbar-title">Новое обсуждение</span>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div id="topbar-export-group" class="topbar-export-group" hidden>
+            <button id="btn-copy-summary" class="btn btn-secondary btn-sm" type="button" title="Скопировать итоги заседания в буфер обмена">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="9" width="13" height="13" rx="2" />
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+              </svg>
+              <span class="hide-xs">Копировать итоги</span>
+            </button>
+            <button id="btn-export-md" class="btn btn-secondary btn-sm" type="button" title="Скачать полное заседание в формате Markdown">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span class="hide-xs">Экспорт .md</span>
+            </button>
+          </div>
+
+          <button id="btn-open-advisors" class="btn btn-ghost btn-sm" type="button">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+            <span class="hide-sm">Состав совета</span>
+          </button>
+
+          <button id="btn-open-settings" class="btn btn-ghost btn-sm" type="button">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+            <span class="hide-sm">Настройки</span>
+          </button>
+        </div>
+      </header>
+
+      <main id="main-content" class="main-content">
+        <div class="content-container">
+          <!-- Ненавязчивая подсказка при первом запуске без API-ключа -->
+          <section id="api-key-banner" class="onboarding-banner" hidden aria-live="polite">
+            <div class="onboarding-banner-content">
+              <div class="onboarding-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
+                </svg>
+              </div>
+              <div>
+                <p class="onboarding-title">Подключите Google Gemini API</p>
+                <p class="onboarding-desc">
+                  Ключ хранится только локально в вашем браузере и нужен для проведения заседаний совета.
+                </p>
+              </div>
+            </div>
+            <button id="btn-banner-settings" class="btn btn-primary btn-sm" type="button">
+              Указать API-ключ
+            </button>
+          </section>
+
+          <!-- Баннер ошибок API и валидации -->
+          <section id="error-banner" class="error-banner" role="alert" hidden>
+            <div class="error-banner-body">
+              <div class="error-banner-title" id="error-banner-title">Ошибка запроса</div>
+              <p class="error-banner-message" id="error-banner-message"></p>
+              <div id="error-banner-actions" class="error-banner-actions"></div>
+            </div>
+            <button id="btn-dismiss-error" class="icon-btn" type="button" aria-label="Скрыть уведомление об ошибке">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </section>
+
+          <!-- Экран создания нового заседания -->
+          <section id="composer-view" class="composer-view">
+            <div class="boardroom-intro">
+              <h1>Зал заседаний</h1>
+              <p>
+                Сформулируйте сложный выбор или стратегический вопрос. Выбранные советники разберут его со своих позиций, вступят в спор и подготовят итоговый синтез с планом действий.
+              </p>
+            </div>
+
+            <form id="dilemma-form" class="composer-card" novalidate>
+              <div class="field-group">
+                <label class="field-label" for="dilemma-input">
+                  Дилемма или ключевой вопрос
+                </label>
+                <textarea
+                  id="dilemma-input"
+                  class="textarea textarea-lg"
+                  rows="4"
+                  placeholder="Например: Уйти из стабильной наймовой позиции ради запуска собственного продукта или развивать проект параллельно ещё полгода?"
+                  required
+                ></textarea>
+              </div>
+
+              <div class="field-group">
+                <div class="field-label-row">
+                  <label class="field-label" for="context-input">
+                    Контекст и ограничения
+                  </label>
+                  <span class="field-optional">опционально</span>
+                </div>
+                <textarea
+                  id="context-input"
+                  class="textarea"
+                  rows="3"
+                  placeholder="Финансовая подушка, сроки, обязательства перед семьёй или командой, ключевые риски и то, чем вы не готовы жертвовать..."
+                ></textarea>
+              </div>
+
+              <div class="participants-block">
+                <div class="participants-header">
+                  <div>
+                    <span class="field-label">Участники заседания</span>
+                    <span id="participants-counter" class="participants-counter">3 из 3 выбрано</span>
+                  </div>
+                  <button id="btn-manage-advisors-inline" class="text-link-btn" type="button">
+                    Настроить состав
+                  </button>
+                </div>
+                <div id="participants-selector" class="participants-grid" role="group" aria-label="Выбор участников совета">
+                  <!-- Чипсы советников рендерятся из app.js -->
+                </div>
+              </div>
+
+              <div class="composer-footer">
+                <span class="shortcut-hint">
+                  Модель: <strong id="composer-model-name" class="mono">gemini-4-neon</strong> · <kbd>Ctrl</kbd>+<kbd>Enter</kbd>
+                </span>
+                <button id="btn-convene" class="btn btn-primary btn-lg" type="submit">
+                  <span class="btn-label">Созвать совет</span>
+                  <span class="btn-spinner" aria-hidden="true"></span>
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <!-- Экран активного или сохранённого заседания -->
+          <section id="session-view" class="session-view" hidden>
+            <article class="session-brief-card">
+              <div class="session-brief-meta">
+                <span id="session-date-label" class="meta-chip"></span>
+                <span id="session-model-label" class="meta-chip mono"></span>
+                <span id="session-rounds-label" class="meta-chip"></span>
+              </div>
+              <h2 id="session-dilemma-heading" class="session-dilemma-heading"></h2>
+              <div id="session-context-block" class="session-context-block" hidden>
+                <span class="session-context-label">Контекст и ограничения</span>
+                <p id="session-context-text"></p>
+              </div>
+            </article>
+
+            <!-- Раунды обсуждения -->
+            <div id="rounds-container" class="rounds-container">
+              <!-- Заполняется из app.js -->
+            </div>
+
+            <!-- Скелетон загрузки нового раунда -->
+            <div id="loading-skeleton" class="loading-skeleton" hidden aria-live="polite" aria-busy="true">
+              <div class="loading-status-bar">
+                <span class="inline-spinner" aria-hidden="true"></span>
+                <span id="loading-status-text">Советники изучают дилемму и готовят позиции…</span>
+              </div>
+              <div id="skeleton-cards" class="advisors-responses-grid"></div>
+              <div class="skeleton-synthesis-card">
+                <div class="skeleton-line w-35"></div>
+                <div class="skeleton-line w-100"></div>
+                <div class="skeleton-line w-85"></div>
+                <div class="skeleton-steps">
+                  <div class="skeleton-line w-90"></div>
+                  <div class="skeleton-line w-80"></div>
+                  <div class="skeleton-line w-85"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Блок уточняющего вопроса (Follow-up) -->
+            <section id="followup-section" class="followup-card" hidden>
+              <div class="followup-header">
+                <h3>Задать уточняющий вопрос совету</h3>
+                <p>Советники учтут предыдущие аргументы, возражения коллег и обновят итоговые рекомендации.</p>
+              </div>
+
+              <div class="followup-participants-row">
+                <span class="followup-participants-label">Участвуют в новом раунде:</span>
+                <div id="followup-participants-selector" class="followup-chips" role="group" aria-label="Участники уточняющего раунда">
+                  <!-- Заполняется из app.js -->
+                </div>
+              </div>
+
+              <form id="followup-form" class="followup-form" novalidate>
+                <textarea
+                  id="followup-input"
+                  class="textarea"
+                  rows="3"
+                  placeholder="Например: Как изменится ваш совет, если у меня есть ровно 90 дней на проверку гипотезы? Или попросите одного советника ответить на критику другого..."
+                  required
+                ></textarea>
+                <div class="followup-actions">
+                  <span class="shortcut-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> для отправки</span>
+                  <button id="btn-send-followup" class="btn btn-primary" type="submit">
+                    <span class="btn-label">Продолжить заседание</span>
+                    <span class="btn-spinner" aria-hidden="true"></span>
+                  </button>
+                </div>
+              </form>
+            </section>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Настройки Gemini API -->
+  <div id="settings-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" hidden>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="settings-modal-title">Настройки подключения</h2>
+          <p class="modal-subtitle">Google Gemini API · данные сохраняются только в localStorage</p>
+        </div>
+        <button class="icon-btn modal-close" type="button" data-close-modal="settings-modal" aria-label="Закрыть настройки">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="field-group">
+          <label class="field-label" for="input-api-key">Gemini API Key</label>
+          <div class="input-with-action">
+            <input
+              id="input-api-key"
+              class="input mono"
+              type="password"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="AIzaSy..."
+            />
+            <button id="btn-toggle-key" class="btn btn-secondary btn-sm" type="button" aria-label="Показать или скрыть API-ключ">
+              Показать
+            </button>
+          </div>
+          <p class="field-hint">
+            Получить ключ можно в Google AI Studio. Ключ отправляется напрямую в <span class="mono">generativelanguage.googleapis.com</span>.
+          </p>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="field-group">
+          <div class="field-label-row">
+            <label class="field-label" for="select-model">Модель из списка</label>
+            <button id="btn-refresh-models" class="btn btn-secondary btn-xs" type="button">
+              <span class="btn-label">Обновить список моделей</span>
+              <span class="btn-spinner" aria-hidden="true"></span>
+            </button>
+          </div>
+          <select id="select-model" class="select mono">
+            <!-- Заполняется из app.js -->
+          </select>
+          <p id="models-status" class="field-hint"></p>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="input-model-manual">Точный ID модели (вручную)</label>
+          <input
+            id="input-model-manual"
+            class="input mono"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="gemini-4-neon"
+          />
+          <p class="field-hint">
+            Выбор в списке подставляет ID сюда, но вы можете ввести любой точный идентификатор модели вручную (например, <span class="mono">gemini-4-neon</span> или <span class="mono">gemini-2.5-pro</span>).
+          </p>
+        </div>
+
+        <div class="connection-test-box">
+          <div class="connection-test-row">
+            <div>
+              <div class="connection-test-title">Проверка подключения</div>
+              <div class="connection-test-desc">Отправит короткий тестовый запрос к указанной модели.</div>
+            </div>
+            <button id="btn-test-connection" class="btn btn-secondary btn-sm" type="button">
+              <span class="btn-label">Проверить подключение</span>
+              <span class="btn-spinner" aria-hidden="true"></span>
+            </button>
+          </div>
+          <div id="connection-status" class="connection-status" hidden aria-live="polite"></div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-ghost" type="button" data-close-modal="settings-modal">Отмена</button>
+        <button id="btn-save-settings" class="btn btn-primary" type="button">Сохранить настройки</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Управление составом совета -->
+  <div id="advisors-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="advisors-modal-title" hidden>
+    <div class="modal-dialog modal-dialog-wide">
+      <div class="modal-header">
+        <div>
+          <h2 id="advisors-modal-title">Состав совета директоров</h2>
+          <p class="modal-subtitle">Добавляйте собственных советников, редактируйте характеры и системные промпты</p>
+        </div>
+        <button class="icon-btn modal-close" type="button" data-close-modal="advisors-modal" aria-label="Закрыть управление составом">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Список советников -->
+        <div id="advisors-list-view">
+          <div class="advisors-toolbar">
+            <button id="btn-add-advisor" class="btn btn-primary btn-sm" type="button">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              <span>Добавить советника</span>
+            </button>
+            <button id="btn-restore-defaults" class="btn btn-ghost btn-sm" type="button">
+              Восстановить стандартных
+            </button>
+          </div>
+
+          <div id="advisors-manage-list" class="advisors-manage-list">
+            <!-- Заполняется из app.js -->
+          </div>
+        </div>
+
+        <!-- Форма создания/редактирования советника -->
+        <form id="advisor-editor-form" class="advisor-editor-form" hidden novalidate>
+          <div class="editor-header-row">
+            <h3 id="advisor-editor-title">Новый советник</h3>
+            <button id="btn-cancel-advisor-edit" class="text-link-btn" type="button">← К списку советников</button>
+          </div>
+
+          <input id="advisor-edit-id" type="hidden" />
+
+          <div class="editor-grid-2">
+            <div class="field-group">
+              <label class="field-label" for="advisor-name-input">Имя советника</label>
+              <input id="advisor-name-input" class="input" type="text" placeholder="Например: Марк Аврелий" required />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="advisor-role-input">Краткая роль</label>
+              <input id="advisor-role-input" class="input" type="text" placeholder="Например: Философ-стоик и император" required />
+            </div>
+          </div>
+
+          <div class="editor-grid-2">
+            <div class="field-group">
+              <label class="field-label" for="advisor-avatar-input">Эмодзи-аватар</label>
+              <div class="avatar-picker-row">
+                <input id="advisor-avatar-input" class="input avatar-input" type="text" maxlength="4" value="🧭" required />
+                <div id="emoji-presets" class="emoji-presets" role="group" aria-label="Быстрый выбор эмодзи"></div>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="advisor-accent-input">Цвет акцента</label>
+              <div class="color-picker-row">
+                <input id="advisor-accent-input" class="color-native-input" type="color" value="#c8a24e" />
+                <div id="color-swatches" class="color-swatches" role="group" aria-label="Палитра акцентов"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="advisor-prompt-input">Системный промпт (характер, принципы, стиль речи)</label>
+            <textarea
+              id="advisor-prompt-input"
+              class="textarea"
+              rows="6"
+              placeholder="Опишите мировоззрение советника, на чём он делает акцент, какие вопросы задаёт и в какой манере спорит с коллегами..."
+              required
+            ></textarea>
+          </div>
+
+          <div class="editor-footer">
+            <button id="btn-cancel-advisor-edit-footer" class="btn btn-ghost" type="button">Отмена</button>
+            <button id="btn-save-advisor" class="btn btn-primary" type="submit">Сохранить советника</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Контейнер для всплывающих уведомлений -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
